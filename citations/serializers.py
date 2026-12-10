@@ -139,7 +139,8 @@ def institution_mappings(institution_id: str, project_id: str = "cmip7") -> str:
 
         country = None
         try:
-            country = component.members[0].location[0].country
+            if len(component.members) == 1:
+                country = component.members[0].location[0].country
         except Exception as e:
             pass
 
@@ -462,9 +463,6 @@ class GenericSerializerMixin(serializers.ModelSerializer):
         validated_data = self.fill_data_parameters(validated_data, user_id=user_id)
         for k in list(validated_data.keys()):
 
-            if k == 'first_name' and validated_data[k] == 'Tilo ':
-                pass
-
             # Check value
             if str(validated_data[k]).startswith(' ') or str(validated_data[k]).endswith(' '):
                 raise MethodNotAllowed(f'The field "{k}" cannot start or end with a "space"')
@@ -600,11 +598,16 @@ class InstitutionsSerializer(GenericSerializerMixin):
         Auto-fill content into the data dict.
         """
 
+        data["id"] = InstitutionsSerializer.Meta.get_id(data)
+
+        inst = Institutions.objects.filter(id=data['id'])
+        if inst:
+            return data
+
+        if data.get('acronym',None) is None and data.get('country',None) is None:
         # Only ID provided - fill values from ROR API calls
-        if not data.get("acronym", None) and not data.get("country", None):
             data.update(locate_institute(data["name"]))
 
-        data["id"] = InstitutionsSerializer.Meta.get_id(data)
         return data
 
 
